@@ -4,22 +4,25 @@ on:
   repository_dispatch:
     types:
       - production-deployed
+
   workflow_dispatch:
     inputs:
       base_url:
-        description: Base URL to test
+        description: "Base URL to test"
         required: false
-        default: https://nataliyahutsul.es
+        default: "https://nataliyahutsul.es"
 
 jobs:
   production-tests:
     name: Run production tests
     runs-on: ubuntu-latest
+
     env:
       BASE_URL: ${{ github.event.client_payload.base_url || inputs.base_url || 'https://nataliyahutsul.es' }}
       REQUEST_TIMEOUT: ${{ github.event.client_payload.request_timeout || '15' }}
       DEPLOY_SHA: ${{ github.event.client_payload.deploy_sha || '' }}
       SOURCE_REPO: ${{ github.event.client_payload.source_repo || '' }}
+      SOURCE_RUN_ID: ${{ github.event.client_payload.run_id || '' }}
 
     steps:
       - name: Checkout test repository
@@ -28,14 +31,16 @@ jobs:
       - name: Show trigger context
         run: |
           echo "BASE_URL=$BASE_URL"
+          echo "REQUEST_TIMEOUT=$REQUEST_TIMEOUT"
           echo "DEPLOY_SHA=$DEPLOY_SHA"
           echo "SOURCE_REPO=$SOURCE_REPO"
+          echo "SOURCE_RUN_ID=$SOURCE_RUN_ID"
 
       - name: Set up Python
         uses: actions/setup-python@v6
         with:
           python-version: "3.13"
-          cache: pip
+          cache: "pip"
           cache-dependency-path: requirements.txt
 
       - name: Install Python dependencies
@@ -44,10 +49,12 @@ jobs:
           pip install -r requirements.txt
 
       - name: Install Playwright Chromium
-        run: playwright install --with-deps chromium
+        run: |
+          playwright install --with-deps chromium
 
-      - name: Run full production test suite
-        run: pytest
+      - name: Run production tests
+        run: |
+          pytest
 
       - name: Upload pytest reports
         if: always()
@@ -57,4 +64,3 @@ jobs:
           path: |
             reports/report.html
             reports/junit.xml
-          if-no-files-found: warn
