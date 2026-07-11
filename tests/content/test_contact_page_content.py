@@ -21,6 +21,9 @@ def test_contact_page_contains_email(contact_body) -> None:
 
 
 @pytest.mark.content
-@pytest.mark.parametrize("text", ["WhatsApp", "Telegram", "Valencia", "Qué enviar en el primer mensaje"])
+@pytest.mark.parametrize(
+    "text",
+    ["WhatsApp", "Telegram", "Almería", "Aguadulce", "Qué enviar en el primer mensaje"],
+)
 def test_contact_page_contains_expected_text(contact_body, text) -> None:
     assert text.lower() in contact_body.lower(), f"Missing contact-page text: {text}"
