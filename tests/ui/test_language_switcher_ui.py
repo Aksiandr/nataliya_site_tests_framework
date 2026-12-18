@@ -5,14 +5,20 @@ from framework.playwright_helpers import goto
 
 
 @pytest.mark.ui
-@pytest.mark.parametrize("start, target", [("/es/", "/ua/"), ("/ua/", "/es/")])
+@pytest.mark.parametrize("start, target", [
+    ("/es/", "/ua/"), ("/ua/", "/es/"),
+    ("/es/", "/ru/"), ("/ru/", "/es/"),
+    ("/ua/", "/ru/"), ("/ru/", "/ua/"),
+])
 def test_language_switcher_ui_switches_language(page: Page, start, target) -> None:
     goto(page, start)
-    link = page.locator(f"a[href*='{target}']:visible").first
-    assert link.count() == 1
+    picker = page.locator("details.locale-picker")
+    picker.locator("summary").click()
+    link = picker.locator(f"a[href='{target}']")
+    assert link.is_visible()
     link.click()
     page.wait_for_load_state("domcontentloaded")
-    assert target in page.url
+    assert page.url.endswith(target)
 
 
 @pytest.mark.ui
