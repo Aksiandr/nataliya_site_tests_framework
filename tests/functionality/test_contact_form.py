@@ -1,35 +1,41 @@
+"""Read-only production checks. No clicks, submissions or external navigation."""
 import pytest
-from playwright.sync_api import Page
+from playwright.sync_api import Page, expect
 
 from framework.playwright_helpers import goto
 
 
-def contact_form(page: Page):
-    goto(page, "/es/contacto/")
-    form = page.locator("form").first
-    assert form.count() == 1, "Contact form is missing"
-    return form
+pytestmark = [pytest.mark.functionality, pytest.mark.ui]
+CONTACTS = [
+    ("/es/contacto/", "Enviar"),
+    ("/ua/kontakty/", "Надіслати"),
+    ("/ru/kontakty/", "Отправить"),
+]
 
 
-@pytest.mark.functionality
-@pytest.mark.ui
-def test_contact_form_required_fields_are_visible(page: Page) -> None:
-    fields = contact_form(page).locator("input[required], textarea[required]")
-    assert fields.count() >= 1
-    for index in range(fields.count()):
-        assert fields.nth(index).is_visible()
+@pytest.mark.parametrize("path,send_label", CONTACTS)
+def test_one_email_action_and_short_message(page: Page, path: str, send_label: str) -> None:
+    goto(page, path)
+    form = page.locator("main form")
+    expect(form).to_have_count(1)
+    for name in ("name", "phone", "email", "procedure", "message"):
+        expect(form.locator(f'[name="{name}"]')).to_be_visible()
+    for name in ("name", "procedure", "message"):
+        expect(form.locator(f'[name="{name}"][required]')).to_have_count(1)
+    expect(form.locator("textarea")).to_have_count(1)
+    message = form.locator('textarea[name="message"]')
+    assert int(message.get_attribute("minlength") or 0) <= 1
+    expect(form.locator("button, input[type=submit]")).to_have_count(1)
+    send = form.get_by_role("button", name=send_label, exact=True)
+    expect(send).to_be_visible()
+    expect(send).to_be_enabled()
+    expect(send).to_have_attribute("type", "submit")
+    expect(form.locator('a[href^="mailto:"], a[href*="wa.me/"], a[href*="t.me/"]')).to_have_count(0)
 
 
-@pytest.mark.functionality
-@pytest.mark.ui
-def test_contact_form_can_generate_whatsapp_message(page: Page) -> None:
-    form = contact_form(page)
-    assert form.locator('button[type="submit"], input[type="submit"]').count() >= 1
-
-
-@pytest.mark.functionality
-@pytest.mark.ui
-def test_contact_form_generated_whatsapp_url_contains_message_text(page: Page) -> None:
-    form = contact_form(page)
-    action = form.get_attribute("action") or ""
-    assert "whatsapp" in action or "wa.me" in action or form.locator("[data-whatsapp], a[href*='wa.me']").count() >= 1, "Form exposes no WhatsApp destination"
+@pytest.mark.parametrize("path", [path for path, _ in CONTACTS])
+def test_direct_links_in_contact_details(page: Page, path: str) -> None:
+    goto(page, path)
+    for destination in ("https://wa.me/34647288845", "https://t.me/NHutsul",
+                        "mailto:nhutsul@gmail.com", "tel:+34647288845"):
+        expect(page.locator(f'main aside a[href="{destination}"]')).to_be_visible()
